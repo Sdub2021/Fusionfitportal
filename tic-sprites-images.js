@@ -1,5 +1,6 @@
-// Image sprites for TIC game - loads the generated character images from base64 files
-// and removes white backgrounds at runtime so they blend into the scene.
+// Image sprites for TIC game.
+// Temporary: force original procedural drawings for Garfield and Jon
+// so both characters are always visible while the sprite files are corrected.
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
 
@@ -15,14 +16,11 @@ function makeTransparent(img, name) {
     const d = id.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i+1], b = d[i+2];
-      if (r > 230 && g > 230 && b > 230) {
-        d[i+3] = 0;
-      }
+      if (r > 230 && g > 230 && b > 230) d[i+3] = 0;
     }
     cx.putImageData(id, 0, 0);
     const clean = new Image();
     clean.onload = () => { spriteReady[name] = true; };
-    clean.onerror = () => { console.warn('clean image failed', name); };
     clean.src = c.toDataURL('image/png');
     spriteImages[name] = clean;
   } catch (e) {
@@ -45,9 +43,8 @@ async function loadSprite(name) {
   }
 }
 
-loadSprite('garfield');
+// Only load dog and tic for now; cat and human stay procedural
 loadSprite('odie');
-loadSprite('jon');
 loadSprite('tic');
 
 function drawImageSprite(img, x, y, w, h, flip) {
@@ -65,14 +62,8 @@ const _origDrawDog = typeof drawDog === 'function' ? drawDog : null;
 const _origDrawHuman = typeof drawHuman === 'function' ? drawHuman : null;
 const _origDrawTick = typeof drawTick === 'function' ? drawTick : null;
 
+// Force original for cat and human so they are always visible
 drawCat = function() {
-  if (spriteReady.garfield && cat && spriteImages.garfield && spriteImages.garfield.naturalWidth) {
-    const spd = Math.hypot(cat.vx || 0, cat.vy || 0);
-    const bob = Math.sin(performance.now() / 150) * Math.min(1.5, spd / 100);
-    const flip = (cat.vx || 0) < -10;
-    const size = 52 + Math.min(10, (cat.attached || 0) * 1.5);
-    if (drawImageSprite(spriteImages.garfield, cat.x, cat.y + bob, size, size, flip)) return;
-  }
   if (_origDrawCat) _origDrawCat();
 };
 
@@ -85,8 +76,6 @@ drawDog = function() {
   if (_origDrawDog) _origDrawDog();
 };
 
-// Always use the original procedural Jon for now so he is visible.
-// The jon.b64 file currently contains the wrong image data.
 drawHuman = function() {
   if (_origDrawHuman) _origDrawHuman();
 };
