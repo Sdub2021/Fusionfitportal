@@ -1,19 +1,26 @@
-// Image sprites for TIC game - loads the generated character images
+// Image sprites for TIC game - loads the generated character images from base64 files
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
 
-function loadSprite(name, src) {
-  const img = new Image();
-  img.onload = () => { spriteReady[name] = true; };
-  img.onerror = () => { console.warn('Failed to load sprite', name, src); };
-  img.src = src;
-  spriteImages[name] = img;
+async function loadSprite(name) {
+  try {
+    const res = await fetch('/tic-sprites/' + name + '.b64');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const b64 = await res.text();
+    const img = new Image();
+    img.onload = () => { spriteReady[name] = true; };
+    img.onerror = () => { console.warn('Failed to decode sprite', name); };
+    img.src = 'data:image/png;base64,' + b64.trim();
+    spriteImages[name] = img;
+  } catch (e) {
+    console.warn('Failed to load sprite', name, e);
+  }
 }
 
-loadSprite('garfield', '/tic-sprites/garfield.png');
-loadSprite('odie', '/tic-sprites/odie.png');
-loadSprite('jon', '/tic-sprites/jon.png');
-loadSprite('tic', '/tic-sprites/tic.png');
+loadSprite('garfield');
+loadSprite('odie');
+loadSprite('jon');
+loadSprite('tic');
 
 function drawImageSprite(img, x, y, w, h, flip) {
   if (!img || !img.complete || !img.naturalWidth) return false;
