@@ -3,21 +3,111 @@ function attachTick(t){
   t.stuck = true;
   cat.attached++;
   cat.inv = 0.55;
-  shake = 8;
-  flash = 0.18;
-  for (let i=0;i<10;i++) particles.push({x:cat.x,y:cat.y,vx:rand(-40,40),vy:rand(-50,10),life:rand(.3,.7),c:'#6b2b1e'});
+  shake = Math.max(shake || 0, 10);
+  flash = 0.22;
+  burst(cat.x, cat.y, '#6b2b1e', 20, 100);
+  for (let i=0;i<8;i++){
+    particles.push({
+      x:cat.x, y:cat.y,
+      vx:rand(-55,55), vy:rand(-70,15),
+      life:rand(0.45,0.85), size:rand(2,3.2),
+      c:'#ff7f00'
+    });
+  }
   if (typeof say === 'function'){
     const lines = ['Ugh!', 'Get off!', 'Not the tics!', 'I hate this.'];
     say('cat', lines[Math.floor(Math.random()*lines.length)], 1.8);
   }
 }
 
-function burst(x,y,c){
-  for (let i=0;i<16;i++) particles.push({x,y,vx:rand(-70,70),vy:rand(-80,40),life:rand(.4,.9),c});
+function burst(x,y,c, count, speed){
+  count = count || 16;
+  speed = speed || 80;
+  for (let i=0;i<count;i++){
+    const ang = rand(0, Math.PI*2);
+    const spd = rand(speed*0.45, speed);
+    particles.push({
+      x, y,
+      vx: Math.cos(ang)*spd,
+      vy: Math.sin(ang)*spd - 18,
+      life: rand(0.4, 1.0),
+      size: rand(1.8, 3.2),
+      c: c || '#c45a3a'
+    });
+  }
+}
+
+let score = 0;
+let combo = 0;
+let comboTimer = 0;
+
+function addScore(points){
+  const mult = Math.max(1, combo);
+  score += points * mult;
+  combo++;
+  comboTimer = 2.4;
+}
+
+function updateScore(dt){
+  if (comboTimer > 0){
+    comboTimer -= dt;
+    if (comboTimer <= 0) combo = 0;
+  }
+}
+
+let dashTrail = [];
+
+function addDashTrail(){
+  if (!cat || !cat.dashTime || cat.dashTime <= 0) return;
+  for (let i=0; i<3; i++){
+    dashTrail.push({
+      x: cat.x + rand(-5,5),
+      y: cat.y + rand(-3,3),
+      life: 0.32,
+      size: rand(3.5, 7)
+    });
+  }
+}
+
+function updateDashTrail(dt){
+  dashTrail = dashTrail.filter(t => {
+    t.life -= dt;
+    return t.life > 0;
+  });
+}
+
+function drawDashTrail(){
+  for (const t of dashTrail){
+    ctx.globalAlpha = Math.min(0.7, t.life * 2.2);
+    ctx.fillStyle = '#ff9a30';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.size * (t.life / 0.32), 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawScore(){
+  if (state !== 'play' && state !== 'rescue') return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(232,165,75,0.92)';
+  ctx.font = '600 16px Outfit,sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('SCORE ' + score, W - 16, 26);
+  if (combo > 1){
+    ctx.fillStyle = '#ff7f00';
+    ctx.font = '700 20px Outfit,sans-serif';
+    ctx.fillText(combo + 'x', W - 16, 48);
+  }
+  ctx.restore();
 }
 
 function startGame(from){
-  if (from==='fresh') level = 0;
+  if (from==='fresh'){
+    level = 0;
+    score = 0;
+    combo = 0;
+  }
   spawnLevel(level);
   aim = null;
   state = 'play';
@@ -28,6 +118,7 @@ function goToClaim(kind){
   try {
     localStorage.setItem('fit_tic_done', '1');
     localStorage.setItem('fit_tic_level', String(level+1));
+    localStorage.setItem('fit_tic_score', String(score));
   } catch (e) {}
   const q = new URLSearchParams({
     from: 'tic',
@@ -44,7 +135,7 @@ function beginRescue(){
     t.peelAt = stuck.length ? (i + 0.35) / (stuck.length + 0.4) : 0.4;
   });
   rescue = { t: 0, dur: Math.max(1.7, 1.25 + stuck.length * 0.16), count: cat.attached };
-  burst(human.x, human.y-10, '#f3c27a');
+  burst(human.x, human.y-10, '#f3c27a', 22, 90);
   if (typeof say === 'function'){
     say('jon', 'Gotcha!', 2.0);
     setTimeout(() => { if (typeof say === 'function') say('cat', 'About time.', 1.8); }, 400);
@@ -71,18 +162,18 @@ function show(kind){
     titleEl.textContent = 'Safe';
     const clean = (rescue && rescue.count === 0);
     copyEl.textContent = clean
-      ? 'Clean run. Jon grounds the stuck energy off you. Odie dropped '+fleasDropped+' flea'+(fleasDropped===1?'':'s')+'. Next: '+parkName(level+1)+' — harder chase, more tics.'
-      : 'Jon runs a circle and flings '+(rescue?rescue.count:0)+' pest'+((rescue?rescue.count:0)===1?'':'s')+' into the dark. Odie dropped '+fleasDropped+' flea'+(fleasDropped===1?'':'s')+'. Next: '+parkName(level+1)+'.';
+      ? 'Clean run. Jon grounds the stuck energy off you. Odie dropped '+fleasDropped+' flea'+(fleasDropped===1?'':'s')+'. Score: '+score+'. Next: '+parkName(level+1)+' — harder chase, more tics.'
+      : 'Jon runs a circle and flings '+(rescue?rescue.count:0)+' pest'+((rescue?rescue.count:0)===1?'':'s')+' into the dark. Odie dropped '+fleasDropped+' flea'+(fleasDropped===1?'':'s')+'. Score: '+score+'. Next: '+parkName(level+1)+'.';
     goBtn.textContent = parkName(level+1);
   } else if (kind==='clear'){
     eyeEl.textContent = 'Dog Park 10';
     titleEl.textContent = 'Home';
-    copyEl.textContent = 'Ten parks clear. Jon grounded every last tic and flea. The lamp held. Head to Studio for more practice, then claim your wallet.';
+    copyEl.textContent = 'Ten parks clear. Jon grounded every last tic and flea. The lamp held. Final score: '+score+'. Head to Studio for more practice, then claim your wallet.';
     goBtn.textContent = 'Claim wallet';
   } else if (kind==='lose'){
     eyeEl.textContent = 'Lamp out · ' + parkName(level);
     titleEl.textContent = 'Too late';
-    copyEl.textContent = 'The park goes dark. Tics keep their hold. Jon is just a shape in the night. I hate when that happens.';
+    copyEl.textContent = 'The park goes dark. Tics keep their hold. Jon is just a shape in the night. I hate when that happens. Score: '+score+'.';
     goBtn.textContent = 'Try ' + parkName(level) + ' again';
   }
 }
@@ -107,8 +198,9 @@ function updateRescue(dt){
         const throwA = ang + rand(-0.35, 0.35);
         t.vx = Math.cos(throwA) * rand(210, 280);
         t.vy = Math.sin(throwA) * rand(210, 280);
-        burst(t.x, t.y, '#b44532');
+        burst(t.x, t.y, '#b44532', 14, 70);
         shake = 5;
+        addScore(15);
       } else {
         t.orbit += dt * 9;
         t.x = cat.x + Math.cos(t.orbit) * (cat.r + 6);
@@ -133,6 +225,7 @@ function updateRescue(dt){
   });
   shake *= 0.86;
   flash = Math.max(0, flash-dt);
+  updateScore(dt);
   if (rescue.t >= rescue.dur) finishRescue();
 }
 
@@ -166,13 +259,14 @@ function update(dt){
     cat.dashCd = 2.8;
     keys[' '] = false;
     shake = Math.max(shake, 6);
-    burst(cat.x, cat.y, '#e8a54b');
+    burst(cat.x, cat.y, '#e8a54b', 18, 100);
   }
   if (cat.dashTime > 0){
     cat.dashTime -= dt;
     const dashSpd = 420;
     cat.vx = ax * dashSpd;
     cat.vy = ay * dashSpd;
+    addDashTrail();
   } else {
     const slow = 1 / (1 + cat.attached*0.22);
     const spd = 168 * slow;
@@ -253,6 +347,8 @@ function update(dt){
     p.life -= dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 80*dt;
     return p.life>0;
   });
+  updateDashTrail(dt);
+  updateScore(dt);
   shake *= 0.86;
   flash = Math.max(0, flash-dt);
 }
