@@ -1,6 +1,34 @@
 // Image sprites for TIC game - loads the generated character images from base64 files
+// and removes white backgrounds at runtime so they blend into the scene.
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
+
+function makeTransparent(img, name) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const cx = c.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    const id = cx.getImageData(0, 0, c.width, c.height);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i+1], b = d[i+2];
+      // near-white -> transparent
+      if (r > 230 && g > 230 && b > 230) {
+        d[i+3] = 0;
+      }
+    }
+    cx.putImageData(id, 0, 0);
+    const clean = new Image();
+    clean.onload = () => { spriteReady[name] = true; };
+    clean.src = c.toDataURL('image/png');
+    spriteImages[name] = clean;
+  } catch (e) {
+    console.warn('transparent process failed', name, e);
+    spriteReady[name] = true; // still mark ready so fallback works
+  }
+}
 
 async function loadSprite(name) {
   try {
@@ -8,10 +36,9 @@ async function loadSprite(name) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const b64 = await res.text();
     const img = new Image();
-    img.onload = () => { spriteReady[name] = true; };
+    img.onload = () => { makeTransparent(img, name); };
     img.onerror = () => { console.warn('Failed to decode sprite', name); };
     img.src = 'data:image/png;base64,' + b64.trim();
-    spriteImages[name] = img;
   } catch (e) {
     console.warn('Failed to load sprite', name, e);
   }
@@ -32,8 +59,7 @@ function drawImageSprite(img, x, y, w, h, flip) {
   return true;
 }
 
-// Capture originals FIRST (before any reassignment), then override with expressions
-// so function declarations don't hoist over the capture and cause infinite recursion.
+// Capture originals FIRST (before any reassignment)
 const _origDrawCat = typeof drawCat === 'function' ? drawCat : null;
 const _origDrawDog = typeof drawDog === 'function' ? drawDog : null;
 const _origDrawHuman = typeof drawHuman === 'function' ? drawHuman : null;
