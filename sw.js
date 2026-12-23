@@ -1,5 +1,5 @@
 /* FIT Service Worker — offline shell for Solana dApp / PWA */
-const CACHE_NAME = 'fit-v39';
+const CACHE_NAME = 'fit-v40';
 const ASSETS = [
   '/',
   '/index.html',
