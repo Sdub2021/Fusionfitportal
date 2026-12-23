@@ -5,6 +5,7 @@ const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
 
 function makeTransparent(img, name) {
   try {
+    if (!img.naturalWidth) return;
     const c = document.createElement('canvas');
     c.width = img.naturalWidth;
     c.height = img.naturalHeight;
@@ -14,7 +15,6 @@ function makeTransparent(img, name) {
     const d = id.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i+1], b = d[i+2];
-      // near-white -> transparent
       if (r > 230 && g > 230 && b > 230) {
         d[i+3] = 0;
       }
@@ -22,11 +22,11 @@ function makeTransparent(img, name) {
     cx.putImageData(id, 0, 0);
     const clean = new Image();
     clean.onload = () => { spriteReady[name] = true; };
+    clean.onerror = () => { console.warn('clean image failed', name); };
     clean.src = c.toDataURL('image/png');
     spriteImages[name] = clean;
   } catch (e) {
     console.warn('transparent process failed', name, e);
-    spriteReady[name] = true; // still mark ready so fallback works
   }
 }
 
@@ -34,11 +34,12 @@ async function loadSprite(name) {
   try {
     const res = await fetch('/tic-sprites/' + name + '.b64');
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const b64 = await res.text();
+    const b64 = (await res.text()).trim();
+    if (b64.length < 100) throw new Error('sprite data too short');
     const img = new Image();
     img.onload = () => { makeTransparent(img, name); };
     img.onerror = () => { console.warn('Failed to decode sprite', name); };
-    img.src = 'data:image/png;base64,' + b64.trim();
+    img.src = 'data:image/png;base64,' + b64;
   } catch (e) {
     console.warn('Failed to load sprite', name, e);
   }
@@ -59,14 +60,13 @@ function drawImageSprite(img, x, y, w, h, flip) {
   return true;
 }
 
-// Capture originals FIRST (before any reassignment)
 const _origDrawCat = typeof drawCat === 'function' ? drawCat : null;
 const _origDrawDog = typeof drawDog === 'function' ? drawDog : null;
 const _origDrawHuman = typeof drawHuman === 'function' ? drawHuman : null;
 const _origDrawTick = typeof drawTick === 'function' ? drawTick : null;
 
 drawCat = function() {
-  if (spriteReady.garfield && cat) {
+  if (spriteReady.garfield && cat && spriteImages.garfield && spriteImages.garfield.naturalWidth) {
     const spd = Math.hypot(cat.vx || 0, cat.vy || 0);
     const bob = Math.sin(performance.now() / 150) * Math.min(1.5, spd / 100);
     const flip = (cat.vx || 0) < -10;
@@ -77,7 +77,7 @@ drawCat = function() {
 };
 
 drawDog = function() {
-  if (spriteReady.odie && dog) {
+  if (spriteReady.odie && dog && spriteImages.odie && spriteImages.odie.naturalWidth) {
     const bob = Math.sin(dog.phase * 7) * 1.8;
     const flip = dog.facing < 0;
     if (drawImageSprite(spriteImages.odie, dog.x, dog.y + bob, 60, 60, flip)) return;
@@ -85,17 +85,14 @@ drawDog = function() {
   if (_origDrawDog) _origDrawDog();
 };
 
+// Always use the original procedural Jon for now so he is visible.
+// The jon.b64 file currently contains the wrong image data.
 drawHuman = function() {
-  if (spriteReady.jon && human) {
-    const walk = performance.now() / 220;
-    const bob = Math.sin(walk) * 2;
-    if (drawImageSprite(spriteImages.jon, human.x, human.y + bob, 50, 68, false)) return;
-  }
   if (_origDrawHuman) _origDrawHuman();
 };
 
 drawTick = function(t) {
-  if (spriteReady.tic && t && !t.stuck) {
+  if (spriteReady.tic && t && !t.stuck && spriteImages.tic && spriteImages.tic.naturalWidth) {
     const size = t.kind === 'flea' ? 20 : 24;
     const ang = Math.atan2(t.vy || 0.01, t.vx || 0.01);
     ctx.save();
