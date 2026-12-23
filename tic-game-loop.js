@@ -185,13 +185,17 @@ function draw(){
   ticks.filter(t=>t.stuck).forEach(drawTick);
   if (cat) drawCat();
   ticks.filter(t=>!t.stuck).forEach(drawTick);
+  drawDashTrail();
   for (const p of particles){
-    ctx.globalAlpha = Math.max(0,p.life);
+    const a = Math.max(0, p.life);
+    ctx.globalAlpha = a;
     ctx.fillStyle = p.c;
-    ctx.beginPath(); ctx.arc(p.x,p.y,2.2,0,Math.PI*2); ctx.fill();
+    const s = (p.size || 2.2) * (0.7 + a * 0.5);
+    ctx.beginPath(); ctx.arc(p.x,p.y,s,0,Math.PI*2); ctx.fill();
   }
   ctx.globalAlpha = 1;
   drawBubbles();
+  drawScore();
   if (flash>0){
     ctx.fillStyle = 'rgba(180,40,20,' + (flash*0.35) + ')';
     ctx.fillRect(0,0,W,H);
