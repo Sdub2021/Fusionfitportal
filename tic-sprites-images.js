@@ -32,9 +32,14 @@ function drawImageSprite(img, x, y, w, h, flip) {
   return true;
 }
 
-// Override the procedural draws once images are available
+// Capture originals FIRST (before any reassignment), then override with expressions
+// so function declarations don't hoist over the capture and cause infinite recursion.
 const _origDrawCat = typeof drawCat === 'function' ? drawCat : null;
-function drawCat() {
+const _origDrawDog = typeof drawDog === 'function' ? drawDog : null;
+const _origDrawHuman = typeof drawHuman === 'function' ? drawHuman : null;
+const _origDrawTick = typeof drawTick === 'function' ? drawTick : null;
+
+drawCat = function() {
   if (spriteReady.garfield && cat) {
     const spd = Math.hypot(cat.vx || 0, cat.vy || 0);
     const bob = Math.sin(performance.now() / 150) * Math.min(1.5, spd / 100);
@@ -43,30 +48,27 @@ function drawCat() {
     if (drawImageSprite(spriteImages.garfield, cat.x, cat.y + bob, size, size, flip)) return;
   }
   if (_origDrawCat) _origDrawCat();
-}
+};
 
-const _origDrawDog = typeof drawDog === 'function' ? drawDog : null;
-function drawDog() {
+drawDog = function() {
   if (spriteReady.odie && dog) {
     const bob = Math.sin(dog.phase * 7) * 1.8;
     const flip = dog.facing < 0;
     if (drawImageSprite(spriteImages.odie, dog.x, dog.y + bob, 60, 60, flip)) return;
   }
   if (_origDrawDog) _origDrawDog();
-}
+};
 
-const _origDrawHuman = typeof drawHuman === 'function' ? drawHuman : null;
-function drawHuman() {
+drawHuman = function() {
   if (spriteReady.jon && human) {
     const walk = performance.now() / 220;
     const bob = Math.sin(walk) * 2;
     if (drawImageSprite(spriteImages.jon, human.x, human.y + bob, 50, 68, false)) return;
   }
   if (_origDrawHuman) _origDrawHuman();
-}
+};
 
-const _origDrawTick = typeof drawTick === 'function' ? drawTick : null;
-function drawTick(t) {
+drawTick = function(t) {
   if (spriteReady.tic && t && !t.stuck) {
     const size = t.kind === 'flea' ? 20 : 24;
     const ang = Math.atan2(t.vy || 0.01, t.vx || 0.01);
@@ -80,4 +82,4 @@ function drawTick(t) {
     ctx.restore();
   }
   if (_origDrawTick) _origDrawTick(t);
-}
+};
