@@ -1,4 +1,5 @@
 // Image sprites for TIC game - loads from .b64 files and removes white backgrounds.
+// Garfield and Jon use chunked files for higher quality.
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
 
@@ -42,9 +43,26 @@ async function loadSprite(name) {
   }
 }
 
-loadSprite('garfield');
+async function loadChunked(name, count) {
+  try {
+    let b64 = '';
+    for (let i = 0; i < count; i++) {
+      const res = await fetch('/tic-sprites/' + name + '_chunk_' + i + '.txt');
+      if (!res.ok) throw new Error('chunk ' + i);
+      b64 += (await res.text()).trim();
+    }
+    const img = new Image();
+    img.onload = () => { makeTransparent(img, name); };
+    img.onerror = () => { console.warn('Failed to decode chunked', name); };
+    img.src = 'data:image/png;base64,' + b64;
+  } catch (e) {
+    console.warn('Failed to load chunked', name, e);
+  }
+}
+
+loadChunked('garfield', 5);
 loadSprite('odie');
-loadSprite('jon');
+loadChunked('jon', 4);
 loadSprite('tic');
 
 function drawImageSprite(img, x, y, w, h, flip) {
