@@ -3,14 +3,19 @@ function attachTick(t){
   t.stuck = true;
   cat.attached++;
   cat.inv = 0.55;
-  shake = Math.max(shake || 0, 10);
-  flash = 0.22;
-  burst(cat.x, cat.y, '#6b2b1e', 20, 100);
-  for (let i=0;i<8;i++){
+  shake = Math.max(shake || 0, 16);
+  flash = 0.35;
+  burst(cat.x, cat.y, '#6b2b1e', 28, 120);
+  // Red flash on Garfield
+  cat.hurtFlash = 0.4;
+  // Floating stuck text
+  addFloatText(cat.x, cat.y - 30, '+STUCK', '#ff4444');
+  if (typeof playBeep === 'function') playBeep(180, 0.15, 'sawtooth');
+  for (let i=0;i<10;i++){
     particles.push({
       x:cat.x, y:cat.y,
-      vx:rand(-55,55), vy:rand(-70,15),
-      life:rand(0.45,0.85), size:rand(2,3.2),
+      vx:rand(-70,70), vy:rand(-90,20),
+      life:rand(0.5,1.0), size:rand(2.2,3.8),
       c:'#ff7f00'
     });
   }
@@ -40,12 +45,39 @@ function burst(x,y,c, count, speed){
 let score = 0;
 let combo = 0;
 let comboTimer = 0;
+let floatTexts = [];
+
+function addFloatText(x, y, text, color){
+  floatTexts.push({x, y, text, color: color || '#fff', life: 1.2, vy: -40});
+}
+
+function updateFloatTexts(dt){
+  floatTexts = floatTexts.filter(ft => {
+    ft.life -= dt;
+    ft.y += ft.vy * dt;
+    return ft.life > 0;
+  });
+}
+
+function drawFloatTexts(){
+  for (const ft of floatTexts){
+    const a = Math.min(1, ft.life * 1.5);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = ft.color;
+    ctx.font = '700 18px Outfit,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
+}
 
 function addScore(points){
   const mult = Math.max(1, combo);
   score += points * mult;
   combo++;
   comboTimer = 2.4;
+  if (points > 0) addFloatText(cat ? cat.x : W/2, (cat ? cat.y : H/2) - 20, '+' + (points * mult), '#e8a54b');
 }
 
 function updateScore(dt){
@@ -53,6 +85,7 @@ function updateScore(dt){
     comboTimer -= dt;
     if (comboTimer <= 0) combo = 0;
   }
+  updateFloatTexts(dt);
 }
 
 let dashTrail = [];
@@ -100,6 +133,24 @@ function drawScore(){
     ctx.fillText(combo + 'x', W - 16, 48);
   }
   ctx.restore();
+  drawFloatTexts();
+}
+
+// Simple Web Audio beeps
+let audioCtx;
+function playBeep(freq, dur, type){
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
 }
 
 function startGame(from){
@@ -136,6 +187,7 @@ function beginRescue(){
   });
   rescue = { t: 0, dur: Math.max(1.7, 1.25 + stuck.length * 0.16), count: cat.attached };
   burst(human.x, human.y-10, '#f3c27a', 22, 90);
+  if (typeof playBeep === 'function') playBeep(440, 0.25, 'triangle');
   if (typeof say === 'function'){
     say('jon', 'Gotcha!', 2.0);
     setTimeout(() => { if (typeof say === 'function') say('cat', 'About time.', 1.8); }, 400);
@@ -201,6 +253,7 @@ function updateRescue(dt){
         burst(t.x, t.y, '#b44532', 14, 70);
         shake = 5;
         addScore(15);
+        if (typeof playBeep === 'function') playBeep(520 + Math.random()*100, 0.08, 'square');
       } else {
         t.orbit += dt * 9;
         t.x = cat.x + Math.cos(t.orbit) * (cat.r + 6);
@@ -225,6 +278,7 @@ function updateRescue(dt){
   });
   shake *= 0.86;
   flash = Math.max(0, flash-dt);
+  if (cat.hurtFlash) cat.hurtFlash = Math.max(0, cat.hurtFlash - dt);
   updateScore(dt);
   if (rescue.t >= rescue.dur) finishRescue();
 }
@@ -260,6 +314,7 @@ function update(dt){
     keys[' '] = false;
     shake = Math.max(shake, 6);
     burst(cat.x, cat.y, '#e8a54b', 18, 100);
+    if (typeof playBeep === 'function') playBeep(320, 0.12, 'square');
   }
   if (cat.dashTime > 0){
     cat.dashTime -= dt;
@@ -274,6 +329,7 @@ function update(dt){
   }
   cat.x += cat.vx*dt; cat.y += cat.vy*dt;
   cat.inv = Math.max(0, cat.inv-dt);
+  if (cat.hurtFlash) cat.hurtFlash = Math.max(0, cat.hurtFlash - dt);
   resolveBush(cat);
   cat.hidden = false;
   for (const b of bushes){
@@ -289,8 +345,19 @@ function update(dt){
       dropFleaFromDog();
       dog.nextDrop = dog.dropLeft ? rand(1.1, 2.2) : 99;
     }
+    // Charge telegraph
+    if (!dog.charge) dog.charge = 0;
+    if (Math.random() < 0.004 && dog.charge <= 0 && cat && dist(dog, cat) > 60 && dist(dog, cat) < 200){
+      dog.charge = 0.6;
+      if (typeof say === 'function') say('odie', 'AARF!', 1.0);
+      if (typeof playBeep === 'function') playBeep(140, 0.2, 'sawtooth');
+    }
+    if (dog.charge > 0){
+      dog.charge -= dt;
+      // Visual pulse while charging
+    }
     const wander = Math.max(16, 34 - level * 2);
-    const chase = 22 + level * 10;
+    const chase = 22 + level * 10 + (dog.charge > 0 ? 80 : 0);
     dog.vx = Math.cos(dog.phase * 0.55) * wander;
     dog.vy = Math.sin(dog.phase * 0.37) * wander * 0.7;
     if (cat){
@@ -314,7 +381,6 @@ function update(dt){
   for (const t of ticks){
     t.phase += dt*8;
     if (t.onDog && dog){
-      // Stick to Odie until ready to jump
       const a = dog.phase * 2 + t.orbit;
       t.x = dog.x + Math.cos(a) * 14;
       t.y = dog.y + Math.sin(a) * 8 - 8;
@@ -325,6 +391,7 @@ function update(dt){
         t.vx = Math.cos(ang) * (t.speed + 60);
         t.vy = Math.sin(ang) * (t.speed + 60) - 40;
         if (typeof say === 'function') say('odie', 'AARF!', 1.2);
+        if (typeof playBeep === 'function') playBeep(200, 0.1, 'square');
       }
       continue;
     }
