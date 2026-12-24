@@ -1,9 +1,37 @@
 /* Overlay: human rubs tics off in a circular hand motion */
+/* Two-bone IK for realistic arm limbs */
+
 function handPos(ang, which){
   const a = ang + (which ? Math.PI : 0);
   return {
     x: cat.x + Math.cos(a) * 16,
     y: cat.y + Math.sin(a) * 12 - 2
+  };
+}
+
+// Simple 2-bone IK: returns shoulder->elbow->hand points
+// len1 = upper arm, len2 = forearm
+function solveIK(shoulderX, shoulderY, targetX, targetY, len1, len2) {
+  const dx = targetX - shoulderX;
+  const dy = targetY - shoulderY;
+  let dist = Math.hypot(dx, dy);
+  const maxReach = len1 + len2;
+  const minReach = Math.abs(len1 - len2);
+  dist = Math.max(minReach + 0.1, Math.min(maxReach - 0.1, dist));
+
+  const angToTarget = Math.atan2(dy, dx);
+  const cosElbow = (len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist);
+  const elbowAng = Math.acos(Math.max(-1, Math.min(1, cosElbow)));
+
+  // Prefer elbow bent outward (up) for natural pose
+  const elbowX = shoulderX + Math.cos(angToTarget - elbowAng) * len1;
+  const elbowY = shoulderY + Math.sin(angToTarget - elbowAng) * len1;
+
+  return {
+    elbow: { x: elbowX, y: elbowY },
+    hand: { x: targetX, y: targetY },
+    upperAng: Math.atan2(elbowY - shoulderY, elbowX - shoulderX),
+    lowerAng: Math.atan2(targetY - elbowY, targetX - elbowX)
   };
 }
 
@@ -98,38 +126,72 @@ function updateRescue(dt){
   if (rescue.t >= rescue.dur) finishRescue();
 }
 
-function drawHands(){
-  if (state!=='rescue' || !rescue || !rescue.h1) return;
-  const pairs = [rescue.h1, rescue.h2];
-  ctx.save();
-  ctx.strokeStyle = 'rgba(232,165,75,.55)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([4,6]);
+function drawArm(shoulderX, shoulderY, target, upperLen, lowerLen) {
+  const ik = solveIK(shoulderX, shoulderY, target.x, target.y, upperLen, lowerLen);
+
+  // Upper arm
+  ctx.strokeStyle = '#c9a36a';
+  ctx.lineWidth = 5.2;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.ellipse(cat.x, cat.y-2, 16, 12, 0, 0, Math.PI*2);
+  ctx.moveTo(shoulderX, shoulderY);
+  ctx.lineTo(ik.elbow.x, ik.elbow.y);
+  ctx.stroke();
+
+  // Forearm
+  ctx.lineWidth = 4.4;
+  ctx.beginPath();
+  ctx.moveTo(ik.elbow.x, ik.elbow.y);
+  ctx.lineTo(target.x, target.y);
+  ctx.stroke();
+
+  // Hand
+  ctx.save();
+  ctx.translate(target.x, target.y);
+  ctx.rotate(ik.lowerAng + Math.PI / 2);
+  ctx.fillStyle = '#e2c39a';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 5.4, 6.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d4b08a';
+  for (let f = 0; f < 4; f++) {
+    ctx.beginPath();
+    ctx.roundRect(-4.4 + f * 2.3, -9.8, 1.8, 6.8, 0.8);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.roundRect(3.6, -2.4, 3.0, 4.4, 1);
+  ctx.fill();
+  ctx.restore();
+
+  // Elbow joint
+  ctx.fillStyle = '#b89570';
+  ctx.beginPath();
+  ctx.arc(ik.elbow.x, ik.elbow.y, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawHands(){
+  if (state !== 'rescue' || !rescue || !rescue.h1) return;
+  const pairs = [rescue.h1, rescue.h2];
+  const shoulderOffsets = [-8, 8]; // left / right shoulder relative to body center
+  const upperLen = 22;
+  const lowerLen = 20;
+
+  ctx.save();
+  // Soft guide circle
+  ctx.strokeStyle = 'rgba(232,165,75,.4)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 6]);
+  ctx.beginPath();
+  ctx.ellipse(cat.x, cat.y - 2, 16, 12, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+
   pairs.forEach((h, i) => {
-    ctx.strokeStyle = '#c9a36a';
-    ctx.lineWidth = 3.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(human.x + (i?6:-6), human.y - 10);
-    ctx.quadraticCurveTo((human.x + h.x)/2, Math.min(human.y, h.y) - 20, h.x, h.y);
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(h.x, h.y);
-    ctx.rotate(Math.atan2(h.y - cat.y, h.x - cat.x) + Math.PI/2);
-    ctx.fillStyle = '#e2c39a';
-    ctx.beginPath(); ctx.ellipse(0, 0, 5.2, 6.4, 0, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#d4b08a';
-    for (let f=0; f<4; f++){
-      ctx.beginPath();
-      ctx.roundRect(-4.2 + f*2.2, -9.5, 1.7, 6.5, 0.8);
-      ctx.fill();
-    }
-    ctx.beginPath(); ctx.roundRect(3.4, -2.2, 2.8, 4.2, 1); ctx.fill();
-    ctx.restore();
+    const sx = human.x + shoulderOffsets[i];
+    const sy = human.y - 14; // shoulder height
+    drawArm(sx, sy, h, upperLen, lowerLen);
   });
   ctx.restore();
 }
