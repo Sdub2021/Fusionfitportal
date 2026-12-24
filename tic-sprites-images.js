@@ -1,6 +1,4 @@
 // Image sprites for TIC game - loads from .b64 files and removes white backgrounds.
-// Garfield and Jon are forced to the original procedural drawings for now
-// because the .b64 files still contain placeholders (orange circle / short data).
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
 
@@ -34,7 +32,7 @@ async function loadSprite(name) {
     const res = await fetch('/tic-sprites/' + name + '.b64');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const b64 = (await res.text()).trim();
-    if (b64.length < 200) throw new Error('sprite data too short');
+    if (b64.length < 100) throw new Error('sprite data too short');
     const img = new Image();
     img.onload = () => { makeTransparent(img, name); };
     img.onerror = () => { console.warn('Failed to decode sprite', name); };
@@ -44,8 +42,9 @@ async function loadSprite(name) {
   }
 }
 
-// Only load Odie and tic for now
+loadSprite('garfield');
 loadSprite('odie');
+loadSprite('jon');
 loadSprite('tic');
 
 function drawImageSprite(img, x, y, w, h, flip) {
@@ -63,8 +62,14 @@ const _origDrawDog = typeof drawDog === 'function' ? drawDog : null;
 const _origDrawHuman = typeof drawHuman === 'function' ? drawHuman : null;
 const _origDrawTick = typeof drawTick === 'function' ? drawTick : null;
 
-// Force original procedural for cat and human
 drawCat = function() {
+  if (spriteReady.garfield && cat && spriteImages.garfield && spriteImages.garfield.naturalWidth) {
+    const spd = Math.hypot(cat.vx || 0, cat.vy || 0);
+    const bob = Math.sin(performance.now() / 150) * Math.min(1.5, spd / 100);
+    const flip = (cat.vx || 0) < -10;
+    const size = 52 + Math.min(10, (cat.attached || 0) * 1.5);
+    if (drawImageSprite(spriteImages.garfield, cat.x, cat.y + bob, size, size, flip)) return;
+  }
   if (_origDrawCat) _origDrawCat();
 };
 
@@ -78,6 +83,11 @@ drawDog = function() {
 };
 
 drawHuman = function() {
+  if (spriteReady.jon && human && spriteImages.jon && spriteImages.jon.naturalWidth) {
+    const walk = performance.now() / 220;
+    const bob = Math.sin(walk) * 2;
+    if (drawImageSprite(spriteImages.jon, human.x, human.y + bob, 50, 68, false)) return;
+  }
   if (_origDrawHuman) _origDrawHuman();
 };
 
