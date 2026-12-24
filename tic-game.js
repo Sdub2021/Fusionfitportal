@@ -27,7 +27,9 @@ function makeLevel(i){
   return {
     name: parkName(i),
     time, ticks, bushes, base,
-    fleasDrop: 2
+    fleasDrop: 2,
+    fog: i % 3 === 2,
+    odieStart: i % 4
   };
 }
 const LEVELS = Array.from({length:10}, (_, i) => makeLevel(i));
@@ -44,6 +46,7 @@ let aim=null;
 let last=0, flash=0, shake=0;
 let rescue=null;
 let best = Number(localStorage.getItem('tic-best-level')||0);
+let fogAlpha = 0;
 
 function resize(){
   dpr = Math.min(2, window.devicePixelRatio||1);
@@ -98,19 +101,26 @@ function spawnLevel(i){
       bushes.push(b); placed=true;
     }
   }
-  cat = {x:56, y:H-64, r:16, vx:0, vy:0, attached:0, inv:0};
+  cat = {x:56, y:H-64, r:16, vx:0, vy:0, attached:0, inv:0, hurtFlash:0};
   human = {x:W-58, y:H*0.5, r:20, facing:0, run:0};
+  // Level variety for Odie start
+  let dx = rand(W*0.38, W*0.58);
+  let dy = rand(H*0.28, H*0.62);
+  if (L.odieStart === 1){ dx = W*0.3; dy = H*0.4; }
+  if (L.odieStart === 2){ dx = W*0.65; dy = H*0.3; }
+  if (L.odieStart === 3){ dx = W*0.5; dy = H*0.7; }
   dog = {
-    x: rand(W*0.38, W*0.58),
-    y: rand(H*0.28, H*0.62),
+    x: dx, y: dy,
     r: 18, vx: 0, vy: 0,
     facing: 1,
     phase: rand(0, Math.PI*2),
     coat: 'odie',
     onboard: 2,
     dropLeft: L.fleasDrop,
-    nextDrop: 0.55
+    nextDrop: 0.55,
+    charge: 0
   };
+  fogAlpha = L.fog ? 0.15 : 0;
   fleasDropped = 0;
   ticks = [];
   for (let n=0;n<L.ticks;n++){
@@ -121,7 +131,6 @@ function spawnLevel(i){
       speed:rand(L.base, L.base+28) + (n===0 ? 16 + i*6 : 0)
     }));
   }
-  // Add 2 tics that start on Odie and can jump to Garfield
   for (let n=0; n<2; n++){
     const ang = rand(0, Math.PI*2);
     const tic = makePest({
