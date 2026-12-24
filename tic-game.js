@@ -81,9 +81,6 @@ function resolveBush(ent){
     ent.y += dy/d*push;
   }
   ent.x = clamp(ent.x, 18, W-18);
-  ent.y += dy/d*push;
-  }
-  ent.x = clamp(ent.x, 18, W-18);
   ent.y = clamp(ent.y, 18, H-18);
 }
 
