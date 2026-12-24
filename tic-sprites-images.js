@@ -1,12 +1,6 @@
-// Image sprites for TIC game - embedded transparent versions for Garfield and Jon
+// Image sprites for TIC game - loads from .b64 files and removes white backgrounds.
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
-
-// Embedded correct art (white backgrounds already removed)
-const embedded = {
-  garfield: "data:image/png;base64,PLACEHOLDER_GARFIELD",
-  jon: "data:image/png;base64,PLACEHOLDER_JON"
-};
 
 function makeTransparent(img, name) {
   try {
@@ -33,19 +27,12 @@ function makeTransparent(img, name) {
   }
 }
 
-function loadEmbedded(name) {
-  const img = new Image();
-  img.onload = () => { makeTransparent(img, name); };
-  img.onerror = () => { console.warn('Failed embedded', name); };
-  img.src = embedded[name];
-}
-
 async function loadSprite(name) {
   try {
     const res = await fetch('/tic-sprites/' + name + '.b64');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const b64 = (await res.text()).trim();
-    if (b64.length < 100) throw new Error('sprite data too short');
+    if (b64.length < 200) throw new Error('sprite data too short');
     const img = new Image();
     img.onload = () => { makeTransparent(img, name); };
     img.onerror = () => { console.warn('Failed to decode sprite', name); };
@@ -55,9 +42,10 @@ async function loadSprite(name) {
   }
 }
 
-loadEmbedded('garfield');
-loadEmbedded('jon');
+// Load all; Garfield and Jon will fall back to procedural if the .b64 is still the placeholder
+loadSprite('garfield');
 loadSprite('odie');
+loadSprite('jon');
 loadSprite('tic');
 
 function drawImageSprite(img, x, y, w, h, flip) {
