@@ -39,11 +39,9 @@ function drawDog(){
   ctx.stroke();
 
   blob(function(){ ctx.ellipse(18, 0, 11, 10, 0.1, 0, Math.PI*2); }, yellow);
-  // Longer floppy ears
   blob(function(){ ctx.ellipse(12, -10, 5.5, 9, 0.4, 0, Math.PI*2); }, yellowDark);
   blob(function(){ ctx.ellipse(22, -8, 4.8, 8.5, 0.6, 0, Math.PI*2); }, yellowDark);
 
-  // Bigger eyes
   ctx.fillStyle = '#fff';
   ctx.beginPath(); ctx.ellipse(20, -1, 3.2, 3.8, 0, 0, Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(25, -0.5, 3, 3.6, 0, 0, Math.PI*2); ctx.fill();
@@ -54,7 +52,6 @@ function drawDog(){
   ctx.fillStyle = '#1a120c';
   ctx.beginPath(); ctx.ellipse(28, 3, 2.2, 1.8, 0, 0, Math.PI*2); ctx.fill();
 
-  // Longer tongue
   ctx.fillStyle = '#e07090';
   ctx.beginPath();
   ctx.moveTo(26, 5);
@@ -67,6 +64,18 @@ function drawDog(){
   ctx.stroke();
 
   ctx.restore();
+
+  // Charge pulse
+  if (dog.charge > 0){
+    ctx.save();
+    ctx.globalAlpha = 0.4 + Math.sin(performance.now()/80) * 0.3;
+    ctx.strokeStyle = '#ffaa44';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(dog.x, dog.y, 28 + (0.6 - dog.charge)*20, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   const riding = Math.max(0, dog.onboard);
   for (let i=0;i<riding;i++){
@@ -183,7 +192,16 @@ function draw(){
   if (dog) drawDog();
   if (human) drawHuman();
   ticks.filter(t=>t.stuck).forEach(drawTick);
-  if (cat) drawCat();
+  if (cat){
+    if (cat.hurtFlash > 0){
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = 'rgba(255,40,40,' + (cat.hurtFlash*0.7) + ')';
+      ctx.fillRect(0,0,W,H);
+      ctx.restore();
+    }
+    drawCat();
+  }
   ticks.filter(t=>!t.stuck).forEach(drawTick);
   drawDashTrail();
   for (const p of particles){
@@ -194,6 +212,10 @@ function draw(){
     ctx.beginPath(); ctx.arc(p.x,p.y,s,0,Math.PI*2); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  if (fogAlpha > 0){
+    ctx.fillStyle = 'rgba(40,50,60,' + fogAlpha + ')';
+    ctx.fillRect(0,0,W,H);
+  }
   drawBubbles();
   drawScore();
   if (flash>0){
