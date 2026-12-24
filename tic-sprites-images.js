@@ -119,8 +119,8 @@ drawHuman = function() {
     const walk = t / 180;
     const bob = Math.sin(walk) * 1.6;
     const lean = Math.sin(walk) * 0.04;
-    // Larger than Garfield
-    if (drawImageSprite(spriteImages.jon, human.x, human.y, 72, 96, false, { bob, lean })) return;
+    // 2x previous size
+    if (drawImageSprite(spriteImages.jon, human.x, human.y, 144, 192, false, { bob, lean })) return;
   }
   if (_origDrawHuman) _origDrawHuman();
 };
