@@ -313,6 +313,21 @@ function update(dt){
   }
   for (const t of ticks){
     t.phase += dt*8;
+    if (t.onDog && dog){
+      // Stick to Odie until ready to jump
+      const a = dog.phase * 2 + t.orbit;
+      t.x = dog.x + Math.cos(a) * 14;
+      t.y = dog.y + Math.sin(a) * 8 - 8;
+      t.jumpCd -= dt;
+      if (t.jumpCd <= 0 && cat && dist(t, cat) < 120){
+        t.onDog = false;
+        const ang = Math.atan2(cat.y - t.y, cat.x - t.x);
+        t.vx = Math.cos(ang) * (t.speed + 60);
+        t.vy = Math.sin(ang) * (t.speed + 60) - 40;
+        if (typeof say === 'function') say('odie', 'AARF!', 1.2);
+      }
+      continue;
+    }
     if (t.stuck){
       t.orbit += dt*(2.2 + cat.attached*0.15);
       t.x = cat.x + Math.cos(t.orbit)* (cat.r + 6);
