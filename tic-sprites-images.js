@@ -1,5 +1,5 @@
 // Image sprites for TIC game - loads from .b64 files and removes white backgrounds.
-// Garfield and Jon use chunked real art.
+// Garfield and Jon use chunked real art. Light animation added.
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
 
@@ -65,11 +65,18 @@ loadSprite('odie');
 loadChunked('jon', 10);
 loadSprite('tic');
 
-function drawImageSprite(img, x, y, w, h, flip) {
+// Optimized draw with light animation (bob, squash, lean)
+function drawImageSprite(img, x, y, w, h, flip, opts) {
   if (!img || !img.complete || !img.naturalWidth) return false;
+  opts = opts || {};
+  const bob = opts.bob || 0;
+  const squash = opts.squash || 1;
+  const lean = opts.lean || 0;
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x, y + bob);
   if (flip) ctx.scale(-1, 1);
+  ctx.rotate(lean);
+  ctx.scale(squash, 1 / Math.max(0.85, squash));
   ctx.drawImage(img, -w / 2, -h / 2, w, h);
   ctx.restore();
   return true;
@@ -82,29 +89,37 @@ const _origDrawTick = typeof drawTick === 'function' ? drawTick : null;
 
 drawCat = function() {
   if (spriteReady.garfield && cat && spriteImages.garfield && spriteImages.garfield.naturalWidth) {
+    const t = performance.now();
     const spd = Math.hypot(cat.vx || 0, cat.vy || 0);
-    const bob = Math.sin(performance.now() / 150) * Math.min(1.5, spd / 100);
-    const flip = (cat.vx || 0) < -10;
-    const size = 52 + Math.min(10, (cat.attached || 0) * 1.5);
-    if (drawImageSprite(spriteImages.garfield, cat.x, cat.y + bob, size, size, flip)) return;
+    const moving = spd > 20;
+    const bob = Math.sin(t / (moving ? 120 : 400)) * (moving ? 2.2 : 0.8);
+    const squash = moving ? (1 + Math.sin(t / 90) * 0.04) : 1;
+    const lean = moving ? Math.max(-0.12, Math.min(0.12, (cat.vx || 0) / 800)) : 0;
+    const flip = (cat.vx || 0) < -15;
+    const size = 54 + Math.min(8, (cat.attached || 0) * 1.2);
+    if (drawImageSprite(spriteImages.garfield, cat.x, cat.y, size, size, flip, { bob, squash, lean })) return;
   }
   if (_origDrawCat) _origDrawCat();
 };
 
 drawDog = function() {
   if (spriteReady.odie && dog && spriteImages.odie && spriteImages.odie.naturalWidth) {
-    const bob = Math.sin(dog.phase * 7) * 1.8;
+    const bob = Math.sin(dog.phase * 8) * 2.4;
+    const squash = 1 + Math.sin(dog.phase * 6) * 0.05;
+    const lean = dog.facing * 0.08;
     const flip = dog.facing < 0;
-    if (drawImageSprite(spriteImages.odie, dog.x, dog.y + bob, 60, 60, flip)) return;
+    if (drawImageSprite(spriteImages.odie, dog.x, dog.y, 62, 62, flip, { bob, squash, lean })) return;
   }
   if (_origDrawDog) _origDrawDog();
 };
 
 drawHuman = function() {
   if (spriteReady.jon && human && spriteImages.jon && spriteImages.jon.naturalWidth) {
-    const walk = performance.now() / 220;
-    const bob = Math.sin(walk) * 2;
-    if (drawImageSprite(spriteImages.jon, human.x, human.y + bob, 50, 68, false)) return;
+    const t = performance.now();
+    const walk = t / 180;
+    const bob = Math.sin(walk) * 1.6;
+    const lean = Math.sin(walk) * 0.04;
+    if (drawImageSprite(spriteImages.jon, human.x, human.y, 52, 70, false, { bob, lean })) return;
   }
   if (_origDrawHuman) _origDrawHuman();
 };
@@ -113,8 +128,9 @@ drawTick = function(t) {
   if (spriteReady.tic && t && !t.stuck && spriteImages.tic && spriteImages.tic.naturalWidth) {
     const size = t.kind === 'flea' ? 20 : 24;
     const ang = Math.atan2(t.vy || 0.01, t.vx || 0.01);
+    const bob = Math.sin(performance.now() / 80 + t.x) * 0.6;
     ctx.save();
-    ctx.translate(t.x, t.y);
+    ctx.translate(t.x, t.y + bob);
     ctx.rotate(ang);
     if (drawImageSprite(spriteImages.tic, 0, 0, size, size, false)) {
       ctx.restore();
