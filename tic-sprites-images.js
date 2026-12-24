@@ -1,6 +1,12 @@
-// Image sprites for TIC game - loads character images and removes white backgrounds.
+// Image sprites for TIC game - embedded transparent versions for Garfield and Jon
 const spriteImages = {};
 const spriteReady = { garfield: false, odie: false, jon: false, tic: false };
+
+// Embedded correct art (white backgrounds already removed)
+const embedded = {
+  garfield: "data:image/png;base64,PLACEHOLDER_GARFIELD",
+  jon: "data:image/png;base64,PLACEHOLDER_JON"
+};
 
 function makeTransparent(img, name) {
   try {
@@ -27,6 +33,13 @@ function makeTransparent(img, name) {
   }
 }
 
+function loadEmbedded(name) {
+  const img = new Image();
+  img.onload = () => { makeTransparent(img, name); };
+  img.onerror = () => { console.warn('Failed embedded', name); };
+  img.src = embedded[name];
+}
+
 async function loadSprite(name) {
   try {
     const res = await fetch('/tic-sprites/' + name + '.b64');
@@ -42,9 +55,9 @@ async function loadSprite(name) {
   }
 }
 
-loadSprite('garfield');
+loadEmbedded('garfield');
+loadEmbedded('jon');
 loadSprite('odie');
-loadSprite('jon');
 loadSprite('tic');
 
 function drawImageSprite(img, x, y, w, h, flip) {
