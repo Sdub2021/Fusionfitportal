@@ -116,11 +116,14 @@ drawDog = function() {
 drawHuman = function() {
   if (spriteReady.jon && human && spriteImages.jon && spriteImages.jon.naturalWidth) {
     const t = performance.now();
-    const walk = t / 180;
-    const bob = Math.sin(walk) * 1.6;
-    const lean = Math.sin(walk) * 0.04;
-    // 2x previous size
-    if (drawImageSprite(spriteImages.jon, human.x, human.y, 144, 192, false, { bob, lean })) return;
+    // More realistic walk: slower stride, subtle vertical bob, slight lean matching steps
+    const stride = t / 280;
+    const step = Math.sin(stride);
+    const bob = step * 1.1 + Math.sin(stride * 2) * 0.35;
+    const lean = step * 0.035;
+    const squash = 1 + Math.abs(step) * 0.015;
+    // 1.5x original size (52x70)
+    if (drawImageSprite(spriteImages.jon, human.x, human.y, 78, 105, false, { bob, lean, squash })) return;
   }
   if (_origDrawHuman) _origDrawHuman();
 };
