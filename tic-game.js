@@ -81,6 +81,9 @@ function resolveBush(ent){
     ent.y += dy/d*push;
   }
   ent.x = clamp(ent.x, 18, W-18);
+  ent.y += dy/d*push;
+  }
+  ent.x = clamp(ent.x, 18, W-18);
   ent.y = clamp(ent.y, 18, H-18);
 }
 
@@ -107,7 +110,7 @@ function spawnLevel(i){
     facing: 1,
     phase: rand(0, Math.PI*2),
     coat: 'odie',
-    onboard: 6 + i,
+    onboard: 2,
     dropLeft: L.fleasDrop,
     nextDrop: 0.55
   };
@@ -120,6 +123,19 @@ function spawnLevel(i){
       kind: 'tic',
       speed:rand(L.base, L.base+28) + (n===0 ? 16 + i*6 : 0)
     }));
+  }
+  // Add 2 tics that start on Odie and can jump to Garfield
+  for (let n=0; n<2; n++){
+    const ang = rand(0, Math.PI*2);
+    const tic = makePest({
+      x: dog.x + Math.cos(ang) * 12,
+      y: dog.y + Math.sin(ang) * 8 - 6,
+      kind: 'tic',
+      speed: L.base + 40
+    });
+    tic.onDog = true;
+    tic.jumpCd = rand(1.5, 3.5);
+    ticks.push(tic);
   }
   particles = [];
   flash=0; shake=0; rescue=null;
@@ -146,7 +162,9 @@ function makePest(opts){
     stuck: false, flung: false, peelAt: 1,
     orbit: rand(0, Math.PI*2),
     speed: opts.speed,
-    kind: opts.kind || 'tic'
+    kind: opts.kind || 'tic',
+    onDog: false,
+    jumpCd: 0
   };
 }
 
