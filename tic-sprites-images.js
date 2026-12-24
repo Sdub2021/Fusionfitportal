@@ -116,12 +116,23 @@ drawDog = function() {
 drawHuman = function() {
   if (spriteReady.jon && human && spriteImages.jon && spriteImages.jon.naturalWidth) {
     const t = performance.now();
-    // More realistic walk: slower stride, subtle vertical bob, slight lean matching steps
-    const stride = t / 280;
-    const step = Math.sin(stride);
-    const bob = step * 1.1 + Math.sin(stride * 2) * 0.35;
-    const lean = step * 0.035;
-    const squash = 1 + Math.abs(step) * 0.015;
+    let bob = 0, lean = 0, squash = 1;
+
+    if (state === 'rescue' && rescue) {
+      // Arm rubbing motion: side-to-side lean + small vertical bounce matching the circular hands
+      const rub = rescue.hand || (t / 160);
+      lean = Math.sin(rub * 1.6) * 0.18;
+      bob = Math.cos(rub * 1.6) * 2.2 + Math.sin(rub * 3.2) * 0.8;
+      squash = 1 + Math.abs(Math.sin(rub * 1.6)) * 0.04;
+    } else {
+      // Normal walking
+      const stride = t / 280;
+      const step = Math.sin(stride);
+      bob = step * 1.1 + Math.sin(stride * 2) * 0.35;
+      lean = step * 0.035;
+      squash = 1 + Math.abs(step) * 0.015;
+    }
+
     // 1.5x original size (52x70)
     if (drawImageSprite(spriteImages.jon, human.x, human.y, 78, 105, false, { bob, lean, squash })) return;
   }
